@@ -9,15 +9,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.modulargallery.ModularGalleryApp
 import com.modulargallery.feature.albums.AlbumsScreen
 import com.modulargallery.feature.bin.BinScreen
 import com.modulargallery.feature.gallery.GalleryScreen
+import com.modulargallery.feature.gallery.GalleryViewModel
 import com.modulargallery.feature.starred.StarredScreen
 
 @Composable
@@ -70,7 +74,18 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(innerPadding)
         ) {
             composable(AppDestination.Gallery.route) {
-                GalleryScreen()
+                val context = LocalContext.current
+                val mediaRepository =
+                    (context.applicationContext as ModularGalleryApp).appContainer.mediaRepository
+                val galleryViewModel: GalleryViewModel = viewModel(
+                    factory = GalleryViewModel.factory(mediaRepository)
+                )
+                GalleryScreen(
+                    viewModel = galleryViewModel,
+                    onImageClick = { _ ->
+                        // TODO: Navigate to media viewer destination
+                    }
+                )
             }
             composable(AppDestination.Albums.route) {
                 AlbumsScreen()
