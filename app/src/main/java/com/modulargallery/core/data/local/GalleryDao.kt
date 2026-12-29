@@ -27,14 +27,23 @@ interface GalleryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun starAll(entities: List<StarredEntity>)
 
+    @Query("DELETE FROM starred_media WHERE stableKey IN (:stableKeys)")
+    suspend fun unstarAll(stableKeys: List<String>)
+
     @Query("SELECT * FROM trashed_media ORDER BY trashedAt DESC")
     fun observeTrashedEntries(): Flow<List<TrashedEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun moveToBin(entity: TrashedEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun moveToBinAll(entities: List<TrashedEntity>)
+
     @Query("DELETE FROM trashed_media WHERE stableKey = :stableKey")
     suspend fun restoreFromBin(stableKey: String)
+
+    @Query("DELETE FROM trashed_media WHERE stableKey IN (:stableKeys)")
+    suspend fun restoreFromBinAll(stableKeys: List<String>)
 
     @Query("DELETE FROM trashed_media WHERE stableKey = :stableKey")
     suspend fun removeTrashedEntry(stableKey: String)

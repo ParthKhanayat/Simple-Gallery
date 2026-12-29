@@ -1,8 +1,11 @@
 package com.modulargallery.core.ui
 
 import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,15 +19,19 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -102,7 +109,11 @@ private fun formatDateHeader(date: LocalDate, today: LocalDate): String {
 fun DateGroupedMediaGrid(
     sections: List<MediaDateSection>,
     onImageClick: (mediaId: Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectedKeys: Set<String> = emptySet(),
+    isSelectionMode: Boolean = false,
+    onToggleSelection: (MediaItem) -> Unit = {},
+    onEnterSelectionMode: (MediaItem) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -130,7 +141,22 @@ fun DateGroupedMediaGrid(
                 MediaThumbnailTile(
                     item = item,
                     context = context,
-                    onClick = { onImageClick(item.id) }
+                    isSelected = item.stableKey in selectedKeys,
+                    isSelectionMode = isSelectionMode,
+                    onClick = {
+                        if (isSelectionMode) {
+                            onToggleSelection(item)
+                        } else {
+                            onImageClick(item.id)
+                        }
+                    },
+                    onLongClick = {
+                        if (isSelectionMode) {
+                            onToggleSelection(item)
+                        } else {
+                            onEnterSelectionMode(item)
+                        }
+                    }
                 )
             }
         }
@@ -152,11 +178,15 @@ private fun DateHeader(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaThumbnailTile(
     item: MediaItem,
     context: Context,
+    isSelected: Boolean,
+    isSelectionMode: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val imageRequest = remember(item.uri, context) {
@@ -167,25 +197,49 @@ private fun MediaThumbnailTile(
             .build()
     }
 
+    val inset by animateDpAsState(
+        targetValue = if (isSelectionMode && isSelected) 6.dp else 0.dp,
+        label = "selectionInset"
+    )
+    val cornerRadius by animateDpAsState(
+        targetValue = if (isSelectionMode && isSelected) 8.dp else 0.dp,
+        label = "selectionCorner"
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
     ) {
         AsyncImage(
             model = imageRequest,
             contentDescription = item.displayName,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(inset)
+                .clip(RoundedCornerShape(cornerRadius))
         )
+
+        if (isSelectionMode) {
+            SelectionBadge(
+                isSelected = isSelected,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+            )
+        }
 
         if (item.isStarred) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(6.dp)
+                    .padding(if (isSelectionMode && isSelected) 10.dp else 6.dp)
                     .size(22.dp)
                     .background(
                         color = Color.Black.copy(alpha = 0.45f),
@@ -201,5 +255,49 @@ private fun MediaThumbnailTile(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SelectionBadge(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (isSelected) {
+        Box(
+            modifier = modifier
+                .size(24.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = CircleShape
+                )
+                .border(
+                    width = 1.5.dp,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = "Selected",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .size(24.dp)
+                .background(
+                    color = Color.Black.copy(alpha = 0.25f),
+                    shape = CircleShape
+                )
+                .border(
+                    width = 1.5.dp,
+                    color = Color.White.copy(alpha = 0.9f),
+                    shape = CircleShape
+                )
+        )
     }
 }

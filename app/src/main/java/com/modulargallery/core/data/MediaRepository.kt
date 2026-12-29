@@ -99,6 +99,23 @@ class MediaRepository(
         }
     }
 
+    suspend fun setStarredBatch(stableKeys: Collection<String>, starred: Boolean) {
+        val uniqueKeys = stableKeys.distinct()
+        if (uniqueKeys.isEmpty()) return
+
+        if (starred) {
+            val now = System.currentTimeMillis()
+            val entities = uniqueKeys.map { key ->
+                StarredEntity(stableKey = key, starredAt = now)
+            }
+            galleryDao.starAll(entities)
+        } else {
+            uniqueKeys.chunked(SQLITE_BATCH_CHUNK_SIZE).forEach { chunk ->
+                galleryDao.unstarAll(chunk)
+            }
+        }
+    }
+
     suspend fun moveToBin(item: MediaItem) {
         galleryDao.moveToBin(
             TrashedEntity(
@@ -109,8 +126,33 @@ class MediaRepository(
         )
     }
 
+    suspend fun moveToBinBatch(items: Collection<MediaItem>) {
+        if (items.isEmpty()) return
+
+        val now = System.currentTimeMillis()
+        val entities = items
+            .distinctBy { it.stableKey }
+            .map { item ->
+                TrashedEntity(
+                    stableKey = item.stableKey,
+                    mediaId = item.id,
+                    trashedAt = now
+                )
+            }
+        galleryDao.moveToBinAll(entities)
+    }
+
     suspend fun restoreFromBin(stableKey: String) {
         galleryDao.restoreFromBin(stableKey)
+    }
+
+    suspend fun restoreFromBinBatch(stableKeys: Collection<String>) {
+        val uniqueKeys = stableKeys.distinct()
+        if (uniqueKeys.isEmpty()) return
+
+        uniqueKeys.chunked(SQLITE_BATCH_CHUNK_SIZE).forEach { chunk ->
+            galleryDao.restoreFromBinAll(chunk)
+        }
     }
 
     suspend fun removeTrashedEntry(stableKey: String) {
@@ -147,5 +189,9 @@ class MediaRepository(
         if (entities.isNotEmpty()) {
             galleryDao.starAll(entities)
         }
+    }
+
+    private companion object {
+        const val SQLITE_BATCH_CHUNK_SIZE = 500
     }
 }

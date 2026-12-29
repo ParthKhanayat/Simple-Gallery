@@ -1,5 +1,6 @@
 package com.modulargallery.feature.starred
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -21,8 +22,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -30,6 +33,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +42,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.modulargallery.core.model.MediaItem
 import com.modulargallery.core.ui.DateGroupedMediaGrid
+import com.modulargallery.core.ui.SelectionTopAppBar
+import com.modulargallery.core.util.ShareUtils
 import com.modulargallery.ui.theme.ModularGalleryTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,6 +61,28 @@ fun StarredScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    var selectedKeys by rememberSaveable(
+        stateSaver = listSaver(
+            save = { it.toList() },
+            restore = { it.toSet() }
+        )
+    ) {
+        mutableStateOf(emptySet<String>())
+    }
+
+    val allItems = remember(uiState.sections) {
+        uiState.sections.flatMap { it.items }
+    }
+    val selectedItems = remember(allItems, selectedKeys) {
+        allItems.filter { it.stableKey in selectedKeys }
+    }
+    val isSelectionMode = selectedItems.isNotEmpty()
+    val allSelectedStarred = selectedItems.isNotEmpty() && selectedItems.all { it.isStarred }
+
+    BackHandler(enabled = isSelectionMode) {
+        selectedKeys = emptySet()
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -99,6 +129,10 @@ fun StarredScreen(
     StarredContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
+        selectedKeys = selectedKeys,
+        selectedCount = selectedItems.size,
+        isSelectionMode = isSelectionMode,
+        allSelectedStarred = allSelectedStarred,
         onBackupClick = { backupLauncher.launch("modular-gallery-starred.json") },
         onRestoreClick = {
             restoreLauncher.launch(
@@ -106,6 +140,44 @@ fun StarredScreen(
             )
         },
         onImageClick = onImageClick,
+        onEnterSelectionMode = { item -> selectedKeys = setOf(item.stableKey) },
+        onToggleSelection = { item ->
+            selectedKeys = if (item.stableKey in selectedKeys) {
+                selectedKeys - item.stableKey
+            } else {
+                selectedKeys + item.stableKey
+            }
+        },
+        onClearSelection = { selectedKeys = emptySet() },
+        onSelectAll = { selectedKeys = allItems.mapTo(HashSet()) { it.stableKey } },
+        onShareSelected = { ShareUtils.shareMediaItems(context, selectedItems) },
+        onToggleStarSelected = {
+            val keys = selectedItems.map { it.stableKey }
+            viewModel.setStarredBatch(keys, starred = !allSelectedStarred)
+            selectedKeys = emptySet()
+        },
+        onMoveSelectedToBin = {
+            val trashedItems = selectedItems
+            val trashedKeys = trashedItems.map { it.stableKey }
+            viewModel.moveToBinBatch(trashedItems)
+            selectedKeys = emptySet()
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                val message = if (trashedItems.size == 1) {
+                    "Moved 1 item to Bin"
+                } else {
+                    "Moved ${trashedItems.size} items to Bin"
+                }
+                val result = snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = "Undo",
+                    duration = SnackbarDuration.Short
+                )
+                if (result == SnackbarResult.ActionPerformed) {
+                    viewModel.restoreFromBinBatch(trashedKeys)
+                }
+            }
+        },
         modifier = modifier
     )
 }
@@ -115,50 +187,73 @@ fun StarredScreen(
 private fun StarredContent(
     uiState: StarredUiState,
     snackbarHostState: SnackbarHostState,
+    selectedKeys: Set<String>,
+    selectedCount: Int,
+    isSelectionMode: Boolean,
+    allSelectedStarred: Boolean,
     onBackupClick: () -> Unit,
     onRestoreClick: () -> Unit,
     onImageClick: (mediaId: Long) -> Unit,
+    onEnterSelectionMode: (MediaItem) -> Unit,
+    onToggleSelection: (MediaItem) -> Unit,
+    onClearSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onShareSelected: () -> Unit,
+    onToggleStarSelected: () -> Unit,
+    onMoveSelectedToBin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TopAppBar(
-                title = {
-                    Text(text = "Starred")
-                },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                actions = {
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "More options"
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Backup Starred List") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onBackupClick()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Restore Starred List") },
-                                onClick = {
-                                    menuExpanded = false
-                                    onRestoreClick()
-                                }
-                            )
+            if (isSelectionMode) {
+                SelectionTopAppBar(
+                    selectedCount = selectedCount,
+                    allSelectedStarred = allSelectedStarred,
+                    onClearSelection = onClearSelection,
+                    onSelectAll = onSelectAll,
+                    onShare = onShareSelected,
+                    onToggleStar = onToggleStarSelected,
+                    onMoveToBin = onMoveSelectedToBin
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        Text(text = "Starred")
+                    },
+                    windowInsets = WindowInsets(0, 0, 0, 0),
+                    actions = {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = "More options"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Backup Starred List") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onBackupClick()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Restore Starred List") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onRestoreClick()
+                                    }
+                                )
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
 
             when {
                 uiState.isLoading -> {
@@ -177,7 +272,11 @@ private fun StarredContent(
                 else -> {
                     DateGroupedMediaGrid(
                         sections = uiState.sections,
-                        onImageClick = onImageClick
+                        onImageClick = onImageClick,
+                        selectedKeys = selectedKeys,
+                        isSelectionMode = isSelectionMode,
+                        onToggleSelection = onToggleSelection,
+                        onEnterSelectionMode = onEnterSelectionMode
                     )
                 }
             }
@@ -229,9 +328,20 @@ private fun StarredScreenPreview() {
         StarredContent(
             uiState = StarredUiState(isLoading = false, sections = emptyList()),
             snackbarHostState = remember { SnackbarHostState() },
+            selectedKeys = emptySet(),
+            selectedCount = 0,
+            isSelectionMode = false,
+            allSelectedStarred = false,
             onBackupClick = {},
             onRestoreClick = {},
-            onImageClick = {}
+            onImageClick = {},
+            onEnterSelectionMode = {},
+            onToggleSelection = {},
+            onClearSelection = {},
+            onSelectAll = {},
+            onShareSelected = {},
+            onToggleStarSelected = {},
+            onMoveSelectedToBin = {}
         )
     }
 }

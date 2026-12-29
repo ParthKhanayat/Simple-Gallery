@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.modulargallery.core.data.MediaRepository
 import com.modulargallery.core.model.Album
+import com.modulargallery.core.model.MediaItem
 import com.modulargallery.core.ui.MediaDateSection
 import com.modulargallery.core.ui.MediaSortOrder
 import com.modulargallery.core.ui.groupMediaByDay
@@ -76,7 +77,7 @@ data class AlbumDetailUiState(
 )
 
 class AlbumDetailViewModel(
-    mediaRepository: MediaRepository,
+    private val mediaRepository: MediaRepository,
     bucketId: String
 ) : ViewModel() {
 
@@ -93,6 +94,24 @@ class AlbumDetailViewModel(
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = AlbumDetailUiState()
         )
+
+    fun setStarredBatch(stableKeys: Collection<String>, starred: Boolean) {
+        viewModelScope.launch {
+            mediaRepository.setStarredBatch(stableKeys, starred)
+        }
+    }
+
+    fun moveToBinBatch(items: Collection<MediaItem>) {
+        viewModelScope.launch {
+            mediaRepository.moveToBinBatch(items)
+        }
+    }
+
+    fun restoreFromBinBatch(stableKeys: Collection<String>) {
+        viewModelScope.launch {
+            mediaRepository.restoreFromBinBatch(stableKeys)
+        }
+    }
 
     companion object {
         fun factory(

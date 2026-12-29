@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.modulargallery.core.model.MediaItem
+import com.modulargallery.core.util.ShareUtils
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -167,6 +169,7 @@ fun ViewerScreen(
                     ViewerBottomBar(
                         isStarred = currentItem.isStarred,
                         onToggleStar = { viewModel.toggleStar(currentItem) },
+                        onShare = { ShareUtils.shareMediaItems(context, listOf(currentItem)) },
                         onDelete = {
                             val deletedItem = currentItem
                             viewModel.moveToBin(deletedItem)
@@ -371,6 +374,7 @@ private fun ViewerTopBar(
 private fun ViewerBottomBar(
     isStarred: Boolean,
     onToggleStar: () -> Unit,
+    onShare: () -> Unit,
     onDelete: () -> Unit,
     onInfo: () -> Unit
 ) {
@@ -388,6 +392,12 @@ private fun ViewerBottomBar(
             label = if (isStarred) "Unstar" else "Star",
             tint = if (isStarred) Color(0xFFFFD54F) else Color.White,
             onClick = onToggleStar
+        )
+        ViewerActionButton(
+            icon = Icons.Outlined.Share,
+            label = "Share",
+            tint = Color.White,
+            onClick = onShare
         )
         ViewerActionButton(
             icon = Icons.Outlined.Delete,
@@ -414,7 +424,7 @@ private fun ViewerActionButton(
     Column(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(
