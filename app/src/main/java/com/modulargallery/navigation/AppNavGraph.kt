@@ -24,10 +24,12 @@ import com.modulargallery.feature.albums.AlbumDetailScreen
 import com.modulargallery.feature.albums.AlbumDetailViewModel
 import com.modulargallery.feature.albums.AlbumsScreen
 import com.modulargallery.feature.albums.AlbumsViewModel
-import com.modulargallery.feature.bin.BinScreen
+import com.modulargallery.feature.bin.RecycleBinScreen
+import com.modulargallery.feature.bin.RecycleBinViewModel
 import com.modulargallery.feature.gallery.GalleryScreen
 import com.modulargallery.feature.gallery.GalleryViewModel
 import com.modulargallery.feature.starred.StarredScreen
+import com.modulargallery.feature.starred.StarredViewModel
 import com.modulargallery.feature.viewer.ViewerScreen
 import com.modulargallery.feature.viewer.ViewerViewModel
 
@@ -168,10 +170,32 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
                 )
             }
             composable(AppDestination.Starred.route) {
-                StarredScreen()
+                val context = LocalContext.current
+                val mediaRepository =
+                    (context.applicationContext as ModularGalleryApp).appContainer.mediaRepository
+                val starredViewModel: StarredViewModel = viewModel(
+                    factory = StarredViewModel.factory(mediaRepository)
+                )
+                StarredScreen(
+                    viewModel = starredViewModel,
+                    onImageClick = { mediaId ->
+                        navController.navigate(
+                            AppDestination.viewerRoute(
+                                source = ViewerViewModel.SOURCE_STARRED,
+                                initialMediaId = mediaId
+                            )
+                        )
+                    }
+                )
             }
             composable(AppDestination.Bin.route) {
-                BinScreen()
+                val context = LocalContext.current
+                val mediaRepository =
+                    (context.applicationContext as ModularGalleryApp).appContainer.mediaRepository
+                val recycleBinViewModel: RecycleBinViewModel = viewModel(
+                    factory = RecycleBinViewModel.factory(mediaRepository)
+                )
+                RecycleBinScreen(viewModel = recycleBinViewModel)
             }
             composable(
                 route = AppDestination.VIEWER_ROUTE,

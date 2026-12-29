@@ -113,6 +113,16 @@ class MediaRepository(
         galleryDao.restoreFromBin(stableKey)
     }
 
+    suspend fun removeTrashedEntry(stableKey: String) {
+        galleryDao.removeTrashedEntry(stableKey)
+    }
+
+    suspend fun removeTrashedEntries(stableKeys: List<String>) {
+        stableKeys.forEach { key ->
+            galleryDao.removeTrashedEntry(key)
+        }
+    }
+
     suspend fun refreshMedia() {
         rawMedia.value = mediaStoreDataSource.getImages()
     }
