@@ -1,5 +1,6 @@
 package com.modulargallery.navigation
 
+import android.net.Uri
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoAlbum
@@ -47,5 +48,14 @@ sealed class AppDestination(
 
     companion object {
         val bottomBarDestinations = listOf(Gallery, Albums, Starred, Bin)
+
+        const val VIEWER_ARG_SOURCE = "source"
+        const val VIEWER_ARG_INITIAL_MEDIA_ID = "initialMediaId"
+        const val VIEWER_ROUTE =
+            "viewer?$VIEWER_ARG_SOURCE={$VIEWER_ARG_SOURCE}&$VIEWER_ARG_INITIAL_MEDIA_ID={$VIEWER_ARG_INITIAL_MEDIA_ID}"
+
+        fun viewerRoute(source: String, initialMediaId: Long): String {
+            return "viewer?$VIEWER_ARG_SOURCE=${Uri.encode(source)}&$VIEWER_ARG_INITIAL_MEDIA_ID=$initialMediaId"
+        }
     }
 }
