@@ -57,5 +57,14 @@ sealed class AppDestination(
         fun viewerRoute(source: String, initialMediaId: Long): String {
             return "viewer?$VIEWER_ARG_SOURCE=${Uri.encode(source)}&$VIEWER_ARG_INITIAL_MEDIA_ID=$initialMediaId"
         }
+
+        const val ALBUM_DETAIL_ARG_BUCKET_ID = "bucketId"
+        const val ALBUM_DETAIL_ARG_NAME = "albumName"
+        const val ALBUM_DETAIL_ROUTE =
+            "album_detail?$ALBUM_DETAIL_ARG_BUCKET_ID={$ALBUM_DETAIL_ARG_BUCKET_ID}&$ALBUM_DETAIL_ARG_NAME={$ALBUM_DETAIL_ARG_NAME}"
+
+        fun albumDetailRoute(bucketId: String, albumName: String): String {
+            return "album_detail?$ALBUM_DETAIL_ARG_BUCKET_ID=${Uri.encode(bucketId)}&$ALBUM_DETAIL_ARG_NAME=${Uri.encode(albumName)}"
+        }
     }
 }

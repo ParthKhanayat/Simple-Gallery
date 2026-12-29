@@ -20,7 +20,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.modulargallery.ModularGalleryApp
+import com.modulargallery.feature.albums.AlbumDetailScreen
+import com.modulargallery.feature.albums.AlbumDetailViewModel
 import com.modulargallery.feature.albums.AlbumsScreen
+import com.modulargallery.feature.albums.AlbumsViewModel
 import com.modulargallery.feature.bin.BinScreen
 import com.modulargallery.feature.gallery.GalleryScreen
 import com.modulargallery.feature.gallery.GalleryViewModel
@@ -33,10 +36,7 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val showBottomBar = currentDestination == null ||
-        AppDestination.bottomBarDestinations.any { destination ->
-            currentDestination.hierarchy.any { it.route == destination.route }
-        }
+    val showBottomBar = currentDestination?.route != AppDestination.VIEWER_ROUTE
 
     Scaffold(
         modifier = modifier,
@@ -46,7 +46,10 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
                     AppDestination.bottomBarDestinations.forEach { destination ->
                         val isSelected = currentDestination?.hierarchy?.any {
                             it.route == destination.route
-                        } == true
+                        } == true || (
+                            destination == AppDestination.Albums &&
+                                currentDestination?.route == AppDestination.ALBUM_DETAIL_ROUTE
+                            )
 
                         NavigationBarItem(
                             selected = isSelected,
@@ -103,7 +106,66 @@ fun AppNavGraph(modifier: Modifier = Modifier) {
                 )
             }
             composable(AppDestination.Albums.route) {
-                AlbumsScreen()
+                val context = LocalContext.current
+                val mediaRepository =
+                    (context.applicationContext as ModularGalleryApp).appContainer.mediaRepository
+                val albumsViewModel: AlbumsViewModel = viewModel(
+                    factory = AlbumsViewModel.factory(mediaRepository)
+                )
+                AlbumsScreen(
+                    viewModel = albumsViewModel,
+                    onAlbumClick = { bucketId, albumName ->
+                        navController.navigate(
+                            AppDestination.albumDetailRoute(
+                                bucketId = bucketId,
+                                albumName = albumName
+                            )
+                        )
+                    }
+                )
+            }
+            composable(
+                route = AppDestination.ALBUM_DETAIL_ROUTE,
+                arguments = listOf(
+                    navArgument(AppDestination.ALBUM_DETAIL_ARG_BUCKET_ID) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                    navArgument(AppDestination.ALBUM_DETAIL_ARG_NAME) {
+                        type = NavType.StringType
+                        defaultValue = "Album"
+                    }
+                )
+            ) { backStackEntry ->
+                val bucketId = backStackEntry.arguments
+                    ?.getString(AppDestination.ALBUM_DETAIL_ARG_BUCKET_ID)
+                    .orEmpty()
+                val albumName = backStackEntry.arguments
+                    ?.getString(AppDestination.ALBUM_DETAIL_ARG_NAME)
+                    .orEmpty()
+                    .ifBlank { "Album" }
+                val context = LocalContext.current
+                val mediaRepository =
+                    (context.applicationContext as ModularGalleryApp).appContainer.mediaRepository
+                val albumDetailViewModel: AlbumDetailViewModel = viewModel(
+                    factory = AlbumDetailViewModel.factory(
+                        mediaRepository = mediaRepository,
+                        bucketId = bucketId
+                    )
+                )
+                AlbumDetailScreen(
+                    albumName = albumName,
+                    viewModel = albumDetailViewModel,
+                    onBackClick = { navController.popBackStack() },
+                    onImageClick = { mediaId ->
+                        navController.navigate(
+                            AppDestination.viewerRoute(
+                                source = ViewerViewModel.albumSource(bucketId),
+                                initialMediaId = mediaId
+                            )
+                        )
+                    }
+                )
             }
             composable(AppDestination.Starred.route) {
                 StarredScreen()
