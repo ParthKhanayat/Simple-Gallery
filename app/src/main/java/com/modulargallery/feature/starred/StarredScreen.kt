@@ -148,6 +148,7 @@ fun StarredScreen(
                 selectedKeys + item.stableKey
             }
         },
+        onSetSelection = { newKeys -> selectedKeys = newKeys },
         onClearSelection = { selectedKeys = emptySet() },
         onSelectAll = { selectedKeys = allItems.mapTo(HashSet()) { it.stableKey } },
         onShareSelected = { ShareUtils.shareMediaItems(context, selectedItems) },
@@ -196,6 +197,7 @@ private fun StarredContent(
     onImageClick: (mediaId: Long) -> Unit,
     onEnterSelectionMode: (MediaItem) -> Unit,
     onToggleSelection: (MediaItem) -> Unit,
+    onSetSelection: (Set<String>) -> Unit,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
     onShareSelected: () -> Unit,
@@ -276,7 +278,8 @@ private fun StarredContent(
                         selectedKeys = selectedKeys,
                         isSelectionMode = isSelectionMode,
                         onToggleSelection = onToggleSelection,
-                        onEnterSelectionMode = onEnterSelectionMode
+                        onEnterSelectionMode = onEnterSelectionMode,
+                        onSetSelection = onSetSelection
                     )
                 }
             }
@@ -337,6 +340,7 @@ private fun StarredScreenPreview() {
             onImageClick = {},
             onEnterSelectionMode = {},
             onToggleSelection = {},
+            onSetSelection = {},
             onClearSelection = {},
             onSelectAll = {},
             onShareSelected = {},

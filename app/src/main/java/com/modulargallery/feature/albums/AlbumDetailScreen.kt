@@ -101,6 +101,7 @@ fun AlbumDetailScreen(
                 selectedKeys + item.stableKey
             }
         },
+        onSetSelection = { newKeys -> selectedKeys = newKeys },
         onClearSelection = { selectedKeys = emptySet() },
         onSelectAll = { selectedKeys = allItems.mapTo(HashSet()) { it.stableKey } },
         onShareSelected = { ShareUtils.shareMediaItems(context, selectedItems) },
@@ -149,6 +150,7 @@ private fun AlbumDetailContent(
     onImageClick: (mediaId: Long) -> Unit,
     onEnterSelectionMode: (MediaItem) -> Unit,
     onToggleSelection: (MediaItem) -> Unit,
+    onSetSelection: (Set<String>) -> Unit,
     onClearSelection: () -> Unit,
     onSelectAll: () -> Unit,
     onShareSelected: () -> Unit,
@@ -210,7 +212,8 @@ private fun AlbumDetailContent(
                         selectedKeys = selectedKeys,
                         isSelectionMode = isSelectionMode,
                         onToggleSelection = onToggleSelection,
-                        onEnterSelectionMode = onEnterSelectionMode
+                        onEnterSelectionMode = onEnterSelectionMode,
+                        onSetSelection = onSetSelection
                     )
                 }
             }
@@ -280,6 +283,7 @@ private fun AlbumDetailScreenPreview() {
             onImageClick = {},
             onEnterSelectionMode = {},
             onToggleSelection = {},
+            onSetSelection = {},
             onClearSelection = {},
             onSelectAll = {},
             onShareSelected = {},

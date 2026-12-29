@@ -2,10 +2,9 @@ package com.modulargallery.core.ui
 
 import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -113,20 +113,34 @@ fun DateGroupedMediaGrid(
     selectedKeys: Set<String> = emptySet(),
     isSelectionMode: Boolean = false,
     onToggleSelection: (MediaItem) -> Unit = {},
-    onEnterSelectionMode: (MediaItem) -> Unit = {}
+    onEnterSelectionMode: (MediaItem) -> Unit = {},
+    onSetSelection: (Set<String>) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val gridState = rememberLazyGridState()
+    val flatItems = remember(sections) {
+        sections.flatMap { it.items }
+    }
 
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(3),
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .photoGridDragSelection(
+                gridState = gridState,
+                flatItems = flatItems,
+                selectedKeys = selectedKeys,
+                isSelectionMode = isSelectionMode,
+                onSetSelection = onSetSelection
+            ),
         contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         sections.forEach { section ->
             item(
-                key = "header_${section.date}",
+                key = "$HEADER_KEY_PREFIX${section.date}",
                 span = { GridItemSpan(maxLineSpan) },
                 contentType = "date_header"
             ) {
@@ -135,7 +149,7 @@ fun DateGroupedMediaGrid(
 
             items(
                 items = section.items,
-                key = { it.id },
+                key = { "$MEDIA_KEY_PREFIX${it.stableKey}" },
                 contentType = { "media_item" }
             ) { item ->
                 MediaThumbnailTile(
@@ -148,13 +162,6 @@ fun DateGroupedMediaGrid(
                             onToggleSelection(item)
                         } else {
                             onImageClick(item.id)
-                        }
-                    },
-                    onLongClick = {
-                        if (isSelectionMode) {
-                            onToggleSelection(item)
-                        } else {
-                            onEnterSelectionMode(item)
                         }
                     }
                 )
@@ -178,7 +185,6 @@ private fun DateHeader(
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MediaThumbnailTile(
     item: MediaItem,
@@ -186,7 +192,6 @@ private fun MediaThumbnailTile(
     isSelected: Boolean,
     isSelectionMode: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val imageRequest = remember(item.uri, context) {
@@ -211,10 +216,7 @@ private fun MediaThumbnailTile(
             .fillMaxWidth()
             .aspectRatio(1f)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+            .clickable(onClick = onClick)
     ) {
         AsyncImage(
             model = imageRequest,
